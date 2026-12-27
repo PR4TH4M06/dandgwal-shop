@@ -58,7 +58,7 @@ const LABELS: Record<
   },
 };
 
-export default function GhungrooReviewPage() {
+export default function DandgwalReviewPage() {
   const [category, setCategory] = useState<ReviewCategory>("all");
   const [language, setLanguage] = useState<ReviewLanguage>("hinglish");
   const [length, setLength] = useState<ReviewLength>("medium");
@@ -261,7 +261,7 @@ export default function GhungrooReviewPage() {
     const url = URL.createObjectURL(new Blob([vcard], { type: "text/vcard" }));
     const a = document.createElement("a");
     a.href = url;
-    a.download = "GHUNGROO_FURNITURE_ELECTRONICS.vcf";
+    a.download = "MANGLAM_DANDGWAL_BANDHU_SARAF.vcf";
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -274,16 +274,15 @@ export default function GhungrooReviewPage() {
     <>
       <div className="bar" />
       <div className="page">
-        {/* Clean Original Logo & Brand Name + Separator Line */}
+        {/* Clean Original Logo & Brand Name */}
         <div className="logo-wrap">
           <h1 className="sr-only">{SHOP_CONFIG.name}</h1>
           <img
             src={SHOP_CONFIG.logoUrl}
-            alt=""
+            alt={SHOP_CONFIG.name}
             className="logo-img"
             decoding="async"
             fetchPriority="high"
-            aria-hidden
           />
         </div>
 
@@ -405,7 +404,7 @@ export default function GhungrooReviewPage() {
           <div className="disc">{s.disc}</div>
         </div>
 
-        {/* 5 Circular Icon Buttons (Instagram, WhatsApp, Call Us, Get Directions, Save Contact) */}
+        {/* Circular Icon Buttons (Instagram, Facebook, WA Channel, WhatsApp, Call Us, Get Directions, Save Contact) */}
         <div className="icons">
           <a
             className="ib"
@@ -449,6 +448,32 @@ export default function GhungrooReviewPage() {
               </svg>
             </i>
             Facebook
+          </a>
+
+          <a
+            className="ib"
+            href={SHOP_CONFIG.socials.whatsappChannel}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <i>
+              <svg
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.9"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+              </svg>
+            </i>
+            WA
+            <br />
+            Channel
           </a>
 
           <a
@@ -551,7 +576,7 @@ export default function GhungrooReviewPage() {
           &#9742; {SHOP_CONFIG.phoneDisplay}
         </div>
 
-        {/* Google Map Embed (Exact Official Google Maps Satellite Embed for https://share.google/nnSQvLHpOGO6dVGo8) */}
+        {/* Google Map Embed */}
         <div className="map">
           <iframe
             title={`${SHOP_CONFIG.name} Map`}

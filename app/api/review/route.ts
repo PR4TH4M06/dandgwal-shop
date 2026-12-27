@@ -15,14 +15,14 @@ export const dynamic = "force-dynamic";
 
 const VALID_CATEGORIES: ReviewCategory[] = [
   "all",
-  "furniture",
-  "electronics",
+  "gold",
+  "silver",
+  "bridal",
+  "purity",
+  "designs",
   "staff",
-  "quality",
   "pricing",
-  "appliances",
-  "service",
-  "offers",
+  "custom",
 ];
 
 const VALID_LENGTHS: ReviewLength[] = ["short", "medium", "long"];

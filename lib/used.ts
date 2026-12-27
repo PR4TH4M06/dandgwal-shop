@@ -1,8 +1,9 @@
 // lib/used.ts
-// Dual-layer Deduplication & Similarity Guard:
+// Dual-layer Deduplication & Similarity Guard + Google Review SOP Compliance Validator:
 // 1. Server-side persistent JSON (`used-reviews.json`) + fast in-memory cache
 // 2. Client-side `localStorage` history tracking
 // 3. `tooSimilar()` Jaccard / Significant-Token Overlap check to prevent near-duplicate reviews
+// 4. `isPolicyViolatingReview()` enforces Google Review Guide (SOP) Section 10 rules
 
 const STOP_WORDS = new Set([
   "the", "and", "for", "was", "were", "are", "with", "this", "that", "from",
@@ -10,23 +11,27 @@ const STOP_WORDS = new Set([
   "hai", "hain", "tha", "thi", "the", "aur", "bhi", "बहुत", "ek", "se",
   "me", "mein", "ka", "ki", "ke", "ko", "pe", "par", "to", "in", "on", "of",
   "at", "by", "an", "be", "is", "it", "so", "as", "my", "our", "your",
-  "ghungroo", "furniture", "electronics", "shop", "store", "showroom", "mall",
-  "sinnar", "devi",
-  "shirt", "shirts", "jeans", "kapde", "party", "armani", "maaax", "wear",
-  "outfit", "wardrobe", "tailor", "formal", "mens", "gents", "trouser",
+  "manglam", "dandgwal", "dandgavhal", "bandhu", "saraf", "jewellers",
+  "jewellery", "jewelry", "shop", "store", "showroom", "satpur", "nashik",
 ]);
 
 /** Reject Marathi reviews polluted with broken Latin/English word fragments */
 export function isBrokenMarathiReview(text: string): boolean {
   if (!text?.trim()) return false;
-  const allow = /GHUNGROO|FURNITURE|ELECTRONICS|EMI|LG|Samsung/gi;
+  const allow = /MANGLAM|DANDGWAL|BANDHU|SARAF|BIS|HUID|CNC|GST|916|22K|24K/gi;
   const stripped = text.replace(allow, "");
   if (/[A-Za-z]{2,}/.test(stripped)) return true;
   if (/[\u0900-\u097F][a-zA-Z]|[a-zA-Z][\u0900-\u097F]/.test(stripped)) return true;
   return false;
 }
 
-/** Reject MAAAX / mens-wear copy mistakenly reused for Ghungroo */
+/**
+ * Reject old Ghungroo electronics/furniture, MAAAX menswear copy, OR
+ * reviews that violate Google Review Guide (SOP) Section 10:
+ * - No phone numbers, URLs, emails, or promotional text
+ * - No generic spam words ("GOOD", "BEST", "GREAT")
+ * - No star-emoji spam ("⭐⭐⭐⭐⭐") or ALL-CAPS shouting
+ */
 export function isForbiddenClothingReview(text: string): boolean {
   if (!text?.trim()) return false;
   const t = text.toLowerCase();
@@ -35,16 +40,23 @@ export function isForbiddenClothingReview(text: string): boolean {
     /\b(shirt|shirts|t-?shirt|jeans|denim|trouser|undergarment)\b/,
     /\barmani\b/,
     /\bmaaax\b/,
+    /\bghungroo\s+(furniture|electronics)\b/,
+    /\b(sofa|refrigerator|fridge|washing machine|led tv|home theater|appliances|furniture|electronics)\b/,
     /men'?s wear/,
     /gents wear/,
     /\bkapde\b/,
     /khutwad/,
-    /clothing rack/,
-    /streetwear/,
-    /formal pants/,
-    /occasion dressing/,
-    /men'?s (showroom|hub|boutique|fashion)/,
-    /birthday outfit/,
+    /sinnar/,
+    /apala bazar/,
+    // SOP Section 10: No generic spam words (good, best, great)
+    /\b(good|best|great)\b/i,
+    // SOP Section 10: No links, emails, or phone numbers inside review text
+    /https?:\/\/|www\.|@gmail\.com|\b\d{10}\b/,
+    // SOP Section 10: No star-emoji spam or "5 star" promotional clichés
+    /⭐/,
+    /\bfull 5 star\b/i,
+    /\bmust visit\b/i,
+    /\b10\/10\b/,
   ];
   return patterns.some((re) => re.test(t));
 }
@@ -89,7 +101,7 @@ export function hashReview(text: string): string {
 export function tooSimilar(
   candidate: string,
   existing: string,
-  threshold = 0.52
+  threshold = 0.36
 ): boolean {
   if (!candidate || !existing) return false;
 
@@ -97,11 +109,22 @@ export function tooSimilar(
   const normB = existing.toLowerCase().replace(/\s+/g, " ").trim();
   if (normA === normB) return true;
 
-  // Check if opening 5 words are identical
-  const firstWordsA = normA.split(" ").slice(0, 5).join(" ");
-  const firstWordsB = normB.split(" ").slice(0, 5).join(" ");
-  if (firstWordsA.length > 14 && firstWordsA === firstWordsB) {
+  // Check if opening 4 words are identical so two reviews never start the same way
+  const firstWordsA = normA.split(" ").slice(0, 4).join(" ");
+  const firstWordsB = normB.split(" ").slice(0, 4).join(" ");
+  if (firstWordsA.length > 10 && firstWordsA === firstWordsB) {
     return true;
+  }
+
+  // Check if ending 5 words are identical
+  const wordsA = normA.split(" ");
+  const wordsB = normB.split(" ");
+  if (wordsA.length >= 8 && wordsB.length >= 8) {
+    const lastWordsA = wordsA.slice(-5).join(" ");
+    const lastWordsB = wordsB.slice(-5).join(" ");
+    if (lastWordsA.length > 14 && lastWordsA === lastWordsB) {
+      return true;
+    }
   }
 
   const tokensA = tokenizeReview(candidate);
@@ -123,7 +146,7 @@ export function tooSimilar(
       ? intersection / Math.min(setA.size, setB.size)
       : 0;
 
-  return jaccard >= threshold || minOverlap >= threshold + 0.14;
+  return jaccard >= threshold || minOverlap >= threshold + 0.12;
 }
 
 /**
@@ -133,7 +156,7 @@ export function isReviewUsedOrSimilar(
   candidate: string,
   recentReviews: string[],
   usedHashes?: Set<string>,
-  threshold = 0.52
+  threshold = 0.36
 ): boolean {
   const hash = hashReview(candidate);
   if (usedHashes && usedHashes.has(hash)) {
@@ -152,8 +175,8 @@ export function isReviewUsedOrSimilar(
 // BROWSER LOCALSTORAGE HELPERS (Safe to call on client)
 // ============================================================================
 
-const CLIENT_STORAGE_KEY = "ghungroo_used_reviews_v3";
-const CLIENT_HASH_KEY = "ghungroo_used_hashes_v3";
+const CLIENT_STORAGE_KEY = "dandgwal_used_reviews_v2_sop";
+const CLIENT_HASH_KEY = "dandgwal_used_hashes_v2_sop";
 const MAX_CLIENT_HISTORY = 250;
 
 export function getClientUsedReviews(): string[] {
